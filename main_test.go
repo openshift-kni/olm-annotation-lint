@@ -233,6 +233,36 @@ func TestDiscoverConfig(t *testing.T) {
 	})
 }
 
+func TestRunHelp(t *testing.T) {
+	for _, arg := range []string{"-h", "--help"} {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{arg}, &stdout, &stderr)
+		if code != 0 || stderr.Len() != 0 {
+			t.Fatalf("%s: exit %d, stderr %q", arg, code, stderr.String())
+		}
+		for _, want := range []string{
+			"olm-annotation-lint " + currentVersion(),
+			"Usage:", "Input:", "Rules:", "Output:", "Formats:", "Examples:",
+			"-p, --path", "-e, --exclude", "-c, --config", "--timeout",
+			"-s, --strict", "-a, --allow", "-l, --list-rules",
+			"-f, --format", "-o, --output", "-v, --version", "-h, --help",
+			"json", "github", "junit", "sarif", "olm-annotation-lint -p path1,path2 -f json",
+		} {
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("%s: missing %q in help", arg, want)
+			}
+		}
+	}
+}
+
+func TestRunUnknownFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--unknown"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "flag provided but not defined") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}
+
 func TestRunVersion(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"--version"}, &stdout, &stderr)

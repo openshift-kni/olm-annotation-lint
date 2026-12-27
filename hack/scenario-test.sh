@@ -35,8 +35,8 @@ source_has() {
 HELP="$("$BINARY" --help 2>&1 || true)"
 
 has_flag() {
-	# Go's flag package prints long names with a single dash (-timeout).
-	printf '%s\n' "$HELP" | grep -qE -- "(^|[[:space:]])${1}([[:space:]]|$)"
+	# Accept both flag.PrintDefaults (-timeout) and grouped help (--timeout).
+	printf '%s\n' "$HELP" | grep -qE -- "(^|[[:space:]])--?${1}([[:space:]]|$)"
 }
 
 echo "=== Testing valid YAMLs ==="
@@ -133,7 +133,7 @@ fi
 
 echo ""
 echo "=== --timeout flag ==="
-if has_flag -timeout; then
+if has_flag timeout; then
 	if ! "$BINARY" --timeout 1h --path testdata/valid >/dev/null; then
 		fail "--timeout 1h on testdata/valid should succeed"
 	fi
@@ -264,7 +264,7 @@ fi
 
 echo ""
 echo "=== --output / -o flag ==="
-if has_flag -output; then
+if has_flag output; then
 	tmp="$(mktemp -d)"
 	out_file="$tmp/results.json"
 	code=0

@@ -3,6 +3,7 @@
 ## Examples
 
 ```bash
+olm-annotation-lint --help
 olm-annotation-lint --path /path/to/manifests
 olm-annotation-lint -p path1,path2 -e vendor
 olm-annotation-lint -p . -f json
@@ -15,7 +16,7 @@ kubectl get csv -n openshift-operators -o yaml | olm-annotation-lint -p -
 
 ## Flags
 
-All flags support both long and short forms:
+Use `--help` or `-h` to see the flags grouped by purpose, with formats and examples.
 
 | Long | Short | Description |
 |------|-------|-------------|
@@ -23,11 +24,12 @@ All flags support both long and short forms:
 | `--exclude` | `-e` | Comma-separated directory names or file globs to skip |
 | `--allow` | `-a` | Comma-separated annotation keys to allow. A trailing `*` matches a prefix (for example `olm.*`). |
 | `--strict` | `-s` | Treat warnings as errors |
-| `--format` | `-f` | Output format: text, json, github, junit |
+| `--format` | `-f` | Output format: text, json, github, junit, sarif |
 | `--config` | `-c` | Path to config file |
 | `--output` | `-o` | Write results to a file |
 | `--timeout` | | Maximum duration (e.g. `30s`, `5m`); 0 means no timeout |
 | `--version` | `-v` | Print version and exit |
+| `--help` | `-h` | Print help and exit |
 | `--list-rules` | `-l` | List all known OLM annotations and exit |
 
 ## Configuration File

@@ -127,6 +127,52 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+func printUsage(w io.Writer, fs *flag.FlagSet) {
+	_, _ = fmt.Fprintf(w, "%s %s\nValidates OLM annotations on Kubernetes resources.\n\nUsage: %s [flags]\n", fs.Name(), currentVersion(), fs.Name())
+
+	// Use the registered descriptions and show each pair of aliases once.
+	option := func(short, name string) {
+		f := fs.Lookup(name)
+		value, description := flag.UnquoteUsage(f)
+		label := "--" + name
+		if short != "" {
+			label = "-" + short + ", " + label
+		}
+		if value != "" {
+			label += " " + value
+		}
+		_, _ = fmt.Fprintf(w, "  %-22s %s\n", label, description)
+	}
+
+	_, _ = fmt.Fprintln(w, "\nInput:")
+	option("p", "path")
+	option("e", "exclude")
+	option("c", "config")
+	option("", "timeout")
+	_, _ = fmt.Fprintln(w, "\nRules:")
+	option("a", "allow")
+	option("s", "strict")
+	option("l", "list-rules")
+	_, _ = fmt.Fprintln(w, "\nOutput:")
+	option("f", "format")
+	option("o", "output")
+	option("v", "version")
+	option("h", "help")
+
+	_, _ = fmt.Fprintln(w, `
+Formats:
+  text    Human-readable findings with file and line numbers (default)
+  json    Summary counts and individual findings
+  github  GitHub Actions annotations
+  junit   JUnit XML for CI reports
+  sarif   SARIF 2.1.0 report
+
+Examples:
+  olm-annotation-lint --path .
+  olm-annotation-lint -p path1,path2 -f json
+  olm-annotation-lint -s`)
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
 	var (
 		path        string
@@ -137,23 +183,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 		configPath  string
 		outputPath  string
 		timeout     time.Duration
+		showHelp    bool
 		showVersion bool
 		listRules   bool
 	)
 
 	fs := flag.NewFlagSet("olm-annotation-lint", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&path, "path", ".", "Path or comma-separated paths to scan")
+	fs.Usage = func() { printUsage(stderr, fs) }
+	fs.BoolVar(&showHelp, "help", false, "Show help and exit")
+	fs.BoolVar(&showHelp, "h", false, "Show help and exit (shorthand)")
+	fs.StringVar(&path, "path", ".", "Comma-separated paths (default: .; - for stdin)")
 	fs.StringVar(&path, "p", ".", "Path or comma-separated paths to scan (shorthand)")
 	fs.StringVar(&exclude, "exclude", "", "Comma-separated paths to exclude")
 	fs.StringVar(&exclude, "e", "", "Comma-separated paths to exclude (shorthand)")
-	fs.StringVar(&allow, "allow", "", "Comma-separated annotation keys to allow (bypass unknown annotation errors)")
+	fs.StringVar(&allow, "allow", "", "Comma-separated annotation keys to allow")
 	fs.StringVar(&allow, "a", "", "Comma-separated annotation keys to allow (shorthand)")
 	fs.BoolVar(&strict, "strict", false, "Treat warnings as errors")
 	fs.BoolVar(&strict, "s", false, "Treat warnings as errors (shorthand)")
-	fs.StringVar(&format, "format", "text", "Output format: text, json, github, junit, sarif")
+	fs.StringVar(&format, "format", "text", "Report format (see Formats below)")
 	fs.StringVar(&format, "f", "text", "Output format: text, json, github, junit, sarif (shorthand)")
-	fs.StringVar(&configPath, "config", "", "Path to config file (default: .olm-lint.yaml in current directory)")
+	fs.StringVar(&configPath, "config", "", "Config file (default: .olm-lint.yaml)")
 	fs.StringVar(&configPath, "c", "", "Path to config file (shorthand)")
 	fs.StringVar(&outputPath, "output", "", "Write results to a file")
 	fs.StringVar(&outputPath, "o", "", "Write results to a file (shorthand)")
@@ -165,6 +215,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+
+	if showHelp {
+		printUsage(stdout, fs)
+		return 0
 	}
 
 	if showVersion {

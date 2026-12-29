@@ -3,6 +3,7 @@ package linter_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -499,6 +500,41 @@ func TestWhitespaceOnlyFile(t *testing.T) {
 	}
 	if len(violations) > 0 {
 		t.Errorf("expected no violations for whitespace-only file, got %d", len(violations))
+	}
+}
+
+func TestLintDataViolationOrder(t *testing.T) {
+	data := []byte(`apiVersion: v1
+kind: ConfigMap
+metadata:
+  annotations:
+    olm.z: "one"
+    olm.b: "two"
+    olm.a: "three"
+---
+annotations:
+  operators.operatorframework.io.bundle.z: "one"
+  operators.operatorframework.io.bundle.a: "two"
+`)
+
+	// Missing bundle annotations have no line number and sort first by key.
+	want := slices.Clone(rules.RequiredBundleAnnotations)
+	slices.Sort(want)
+	want = append(want, "olm.z", "olm.b", "olm.a",
+		"operators.operatorframework.io.bundle.z", "operators.operatorframework.io.bundle.a")
+
+	for range 10 {
+		violations, err := linter.LintData(t.Context(), data, "mixed.yaml", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, v := range violations {
+			got = append(got, v.Annotation)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("annotation order = %v, want %v", got, want)
+		}
 	}
 }
 

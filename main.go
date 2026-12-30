@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -93,15 +94,42 @@ func loadConfig(path string) (*config, error) {
 	return &cfg, nil
 }
 
+const configFileName = ".olm-lint.yaml"
+
+// discoverConfig loads the closest config file, starting in the working directory
+// and going up to the repository root (the directory that contains .git) or, outside
+// a repository, to the filesystem root.
 func discoverConfig() (*config, error) {
-	cfg, err := loadConfig(".olm-lint.yaml")
-	if err == nil {
-		return cfg, nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
+	cwd, err := os.Getwd()
+	if err != nil {
 		return nil, err
 	}
-	return nil, nil
+	for dir := cwd; ; dir = filepath.Dir(dir) {
+		cfg, err := loadConfig(filepath.Join(dir, configFileName))
+		if err == nil {
+			return cfg, cfg.resolvePaths(cwd, dir)
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil || filepath.Dir(dir) == dir {
+			return nil, nil
+		}
+	}
+}
+
+// resolvePaths makes the relative scan paths of a config file in dir valid from cwd.
+func (c *config) resolvePaths(cwd, dir string) error {
+	rel, err := filepath.Rel(cwd, dir)
+	if err != nil {
+		return err
+	}
+	for i, p := range c.Path {
+		if p != "-" && !filepath.IsAbs(p) {
+			c.Path[i] = filepath.Join(rel, p)
+		}
+	}
+	return nil
 }
 
 func ruleConfigsFrom(cfg *config) (map[string]linter.RuleConfig, error) {
@@ -153,7 +181,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&strict, "s", false, "Treat warnings as errors (shorthand)")
 	fs.StringVar(&format, "format", "text", "Output format: text, json, github, junit, sarif")
 	fs.StringVar(&format, "f", "text", "Output format: text, json, github, junit, sarif (shorthand)")
-	fs.StringVar(&configPath, "config", "", "Path to config file (default: .olm-lint.yaml in current directory)")
+	fs.StringVar(&configPath, "config", "", "Path to config file (default: closest .olm-lint.yaml in the current or a parent directory)")
 	fs.StringVar(&configPath, "c", "", "Path to config file (shorthand)")
 	fs.StringVar(&outputPath, "output", "", "Write results to a file")
 	fs.StringVar(&outputPath, "o", "", "Write results to a file (shorthand)")

@@ -59,8 +59,10 @@ The `rules` map is keyed by annotation name (`olm.skipRange`) or rule ID
 Set `enabled: false` to suppress matching violations, or `severity` to
 `error`, `warning`, or `info`.
 
-The config file is auto-discovered in the current directory. Use `--config` to specify a
-custom path. CLI flags always take precedence over config file values.
+The config file is auto-discovered in the current directory, then in each parent directory
+up to the repository root (the directory that contains `.git`). The closest file is used, and
+its relative `path` entries are resolved from the directory of that file. Use `--config` to
+specify a custom path. CLI flags always take precedence over config file values.
 
 ## Inline ignore directives
 

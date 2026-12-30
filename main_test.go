@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"testing"
 
@@ -172,6 +173,79 @@ func TestLoadConfig(t *testing.T) {
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("expected os.ErrNotExist, got: %v", err)
+		}
+	})
+}
+
+func TestDiscoverConfigInParent(t *testing.T) {
+	write := func(t *testing.T, path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setup := func(t *testing.T) (root, sub string) {
+		t.Helper()
+		root = t.TempDir()
+		sub = filepath.Join(root, "a", "b")
+		if err := os.MkdirAll(sub, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(sub)
+		return root, sub
+	}
+
+	t.Run("found at the repository root", func(t *testing.T) {
+		root, _ := setup(t)
+		if err := os.Mkdir(filepath.Join(root, ".git"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(root, ".olm-lint.yaml"), "path: [manifests, /abs, \"-\"]\n")
+		cfg, err := discoverConfig()
+		if err != nil || cfg == nil {
+			t.Fatalf("expected a config, got %v, %v", cfg, err)
+		}
+		want := []string{filepath.Join("..", "..", "manifests"), "/abs", "-"}
+		if !slices.Equal(cfg.Path, want) {
+			t.Errorf("expected paths %v, got %v", want, cfg.Path)
+		}
+	})
+
+	t.Run("closest file wins", func(t *testing.T) {
+		root, sub := setup(t)
+		write(t, filepath.Join(root, ".olm-lint.yaml"), "format: json\n")
+		write(t, filepath.Join(filepath.Dir(sub), ".olm-lint.yaml"), "format: junit\n")
+		cfg, err := discoverConfig()
+		if err != nil || cfg == nil {
+			t.Fatalf("expected a config, got %v, %v", cfg, err)
+		}
+		if cfg.Format != "junit" {
+			t.Errorf("expected the closest config, got format %q", cfg.Format)
+		}
+	})
+
+	// In a worktree or submodule .git is a file.
+	t.Run("stops at the repository root", func(t *testing.T) {
+		root, sub := setup(t)
+		write(t, filepath.Join(filepath.Dir(sub), ".git"), "gitdir: elsewhere\n")
+		write(t, filepath.Join(root, ".olm-lint.yaml"), "format: json\n")
+		cfg, err := discoverConfig()
+		if err != nil || cfg != nil {
+			t.Errorf("expected no config, got %v, %v", cfg, err)
+		}
+	})
+
+	t.Run("scans the config path from a subdirectory", func(t *testing.T) {
+		root, _ := setup(t)
+		write(t, filepath.Join(root, ".olm-lint.yaml"), "path: manifests\n")
+		write(t, filepath.Join(root, "manifests", "og.yaml"),
+			"apiVersion: operators.coreos.com/v1\nkind: OperatorGroup\nmetadata:\n  name: og\n  annotations:\n    olm.fake: x\n")
+		var stdout, stderr bytes.Buffer
+		if code := run(nil, &stdout, &stderr); code != 1 || !strings.Contains(stdout.String(), "olm.fake") {
+			t.Errorf("expected a violation, got code %d\n%s%s", code, stdout.String(), stderr.String())
 		}
 	})
 }

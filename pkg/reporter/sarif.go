@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/openshift-kni/olm-annotation-lint/pkg/linter"
 	"github.com/openshift-kni/olm-annotation-lint/pkg/rules"
@@ -93,6 +95,41 @@ func sarifLevel(s rules.Severity) string {
 	}
 }
 
+// normalizeURI makes an absolute path relative to the working directory or, if it
+// is not below that, to the repository root. Other paths are returned as they are.
+func normalizeURI(path string) string {
+	if !filepath.IsAbs(path) {
+		return filepath.ToSlash(path)
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return filepath.ToSlash(path)
+	}
+	for _, base := range []string{cwd, repoRoot(cwd)} {
+		if base == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(base, path); err == nil && filepath.IsLocal(rel) {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(path)
+}
+
+// repoRoot returns the closest directory at or above dir that contains .git, or "".
+func repoRoot(dir string) string {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
 func reportSARIF(w io.Writer, violations []linter.Violation, ver string) {
 	ruleIndex := map[string]int{}
 	sarifRules := make([]sarifRule, 0)
@@ -128,7 +165,7 @@ func reportSARIF(w io.Writer, violations []linter.Violation, ver string) {
 
 		loc := sarifLocation{
 			PhysicalLocation: sarifPhysicalLocation{
-				ArtifactLocation: sarifArtifactLocation{URI: v.File},
+				ArtifactLocation: sarifArtifactLocation{URI: normalizeURI(v.File)},
 			},
 		}
 		if v.Line > 0 {

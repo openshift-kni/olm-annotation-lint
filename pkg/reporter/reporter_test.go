@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -577,6 +579,39 @@ func TestReportSARIF(t *testing.T) {
 	}
 	if run.Results[0].Locations[0].PhysicalLocation.Region == nil || run.Results[0].Locations[0].PhysicalLocation.Region.StartLine != 5 {
 		t.Error("expected region with startLine 5")
+	}
+}
+
+func TestReportSARIFRelativeURIs(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	cwd := filepath.Join(root, "project", "sub")
+	for _, dir := range []string{cwd, filepath.Join(root, "project", ".git")} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(cwd)
+
+	tests := []struct {
+		name string
+		file string
+		want string
+	}{
+		{"below the working directory", filepath.Join(cwd, "foo.yaml"), "foo.yaml"},
+		{"below the repository root", filepath.Join(root, "project", "manifests", "foo.yaml"), "manifests/foo.yaml"},
+		{"already relative", filepath.Join("manifests", "foo.yaml"), "manifests/foo.yaml"},
+		{"sibling with the same prefix", cwd + "-other.yaml", "sub-other.yaml"},
+		{"outside the repository", filepath.Join(outside, "foo.yaml"), filepath.ToSlash(filepath.Join(outside, "foo.yaml"))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			reporter.Report(&buf, []linter.Violation{{File: tt.file}}, reporter.FormatSARIF, "1.0.0")
+			if want := `"uri": "` + tt.want + `"`; !strings.Contains(buf.String(), want) {
+				t.Errorf("expected %s in:\n%s", want, buf.String())
+			}
+		})
 	}
 }
 

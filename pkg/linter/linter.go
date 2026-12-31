@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/openshift-kni/olm-annotation-lint/pkg/rules"
@@ -290,6 +291,14 @@ func LintData(ctx context.Context, data []byte, source string, allowedAnnotation
 		}
 	}
 
+	// Both annotation maps have unspecified iteration order. Keep the order of
+	// rules reported for the same annotation at the same location.
+	sort.SliceStable(violations, func(i, j int) bool {
+		if violations[i].Line != violations[j].Line {
+			return violations[i].Line < violations[j].Line
+		}
+		return violations[i].Annotation < violations[j].Annotation
+	})
 	return violations, nil
 }
 

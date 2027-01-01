@@ -354,6 +354,11 @@ func validateAnnotation(file string, line int, key, value, kind, name string, al
 			violations = append(violations, newViolation(rules.SeverityError, rules.RuleInvalidValue,
 				fmt.Sprintf("invalid template value %q, unbalanced braces or unknown variable (allowed: kube_major_version, kube_minor_version, kube_patch_version)", value)))
 		}
+	case rules.FormatSemver:
+		if !rules.ValidateSemver(value) {
+			violations = append(violations, newViolation(rules.SeverityError, rules.RuleInvalidValue,
+				fmt.Sprintf("invalid semver %q, expected a version like 4.21 or 4.21.0", value)))
+		}
 	case rules.FormatSemverRange:
 		if !rules.ValidateSemverRange(value) {
 			violations = append(violations, newViolation(rules.SeverityError, rules.RuleInvalidValue,

@@ -542,6 +542,41 @@ func TestRunWarningOnlyExitCode(t *testing.T) {
 	}
 }
 
+func TestRunQuiet(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		args       []string
+		wantCode   int
+		wantReport bool
+	}{
+		{"errors", []string{"--quiet", "--path", "testdata/invalid/unknown_olm_annotation.yaml"}, 1, true},
+		{"warnings", []string{"-q", "--path", "testdata/invalid/controller_managed_annotation.yaml"}, 0, true},
+		{"strict warnings", []string{"-q", "--strict", "--path", "testdata/invalid/controller_managed_annotation.yaml"}, 1, true},
+		{"clean", []string{"--quiet", "--path", "testdata/valid"}, 0, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := run(tt.args, &stdout, &stderr); code != tt.wantCode {
+				t.Errorf("exit code = %d, want %d", code, tt.wantCode)
+			}
+			if stderr.Len() != 0 {
+				t.Errorf("unexpected stderr: %s", stderr.String())
+			}
+			if (stdout.Len() > 0) != tt.wantReport {
+				t.Errorf("want report = %v, got stdout: %s", tt.wantReport, stdout.String())
+			}
+		})
+	}
+}
+
+func TestRunQuietKeepsConfigErrors(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--quiet", "--config", filepath.Join(t.TempDir(), "missing.yaml")}, &stdout, &stderr)
+	if code != 2 || !strings.Contains(stderr.String(), "missing.yaml") {
+		t.Errorf("expected a config error with exit 2, got %d: %s", code, stderr.String())
+	}
+}
+
 func TestRunExcludeFlag(t *testing.T) {
 	dir := t.TempDir()
 	subdir := filepath.Join(dir, "excluded")
@@ -640,6 +675,12 @@ func TestGitHubOutputs(t *testing.T) {
 			args:        []string{"--path", "testdata/valid"},
 			wantErrors:  "error-count=0",
 			wantHasErrs: "has-errors=false",
+		},
+		{
+			name:        "quiet mode preserves error counts",
+			args:        []string{"--quiet", "--path", "testdata/invalid/unknown_olm_annotation.yaml"},
+			wantErrors:  "error-count=1",
+			wantHasErrs: "has-errors=true",
 		},
 		{
 			name:        "invalid files produce error counts",

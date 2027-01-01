@@ -136,6 +136,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		format      string
 		configPath  string
 		outputPath  string
+		quiet       bool
 		timeout     time.Duration
 		showVersion bool
 		listRules   bool
@@ -157,6 +158,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&configPath, "c", "", "Path to config file (shorthand)")
 	fs.StringVar(&outputPath, "output", "", "Write results to a file")
 	fs.StringVar(&outputPath, "o", "", "Write results to a file (shorthand)")
+	fs.BoolVar(&quiet, "quiet", false, "Suppress the summary on stderr")
+	fs.BoolVar(&quiet, "q", false, "Suppress the summary on stderr (shorthand)")
 	fs.DurationVar(&timeout, "timeout", 0, "Maximum duration (e.g. 30s, 5m); 0 means no timeout")
 	fs.BoolVar(&showVersion, "version", false, "Print version and exit")
 	fs.BoolVar(&showVersion, "v", false, "Print version and exit (shorthand)")
@@ -282,11 +285,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	if hasErrors {
-		_, _ = fmt.Fprintf(stderr, "\nFound %d error(s) and %d warning(s)\n", errorCount, warningCount)
+		if !quiet {
+			_, _ = fmt.Fprintf(stderr, "\nFound %d error(s) and %d warning(s)\n", errorCount, warningCount)
+		}
 		return 1
 	}
 
-	if warningCount > 0 {
+	if !quiet && warningCount > 0 {
 		_, _ = fmt.Fprintf(stderr, "\nFound %d warning(s)\n", warningCount)
 	}
 

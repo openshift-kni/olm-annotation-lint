@@ -26,6 +26,7 @@ All flags support both long and short forms:
 | `--format` | `-f` | Output format: text, json, github, junit |
 | `--config` | `-c` | Path to config file |
 | `--output` | `-o` | Write results to a file |
+| `--quiet` | `-q` | Suppress the summary on stderr. Reports, diagnostics and exit codes are unchanged. |
 | `--timeout` | | Maximum duration (e.g. `30s`, `5m`); 0 means no timeout |
 | `--version` | `-v` | Print version and exit |
 | `--list-rules` | `-l` | List all known OLM annotations and exit |

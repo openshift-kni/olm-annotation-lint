@@ -122,6 +122,41 @@ func TestUnknownTemplateVariable(t *testing.T) {
 	}
 }
 
+func TestMaxOpenShiftVersion(t *testing.T) {
+	for _, tt := range []struct {
+		kind, value, wantRule string
+	}{
+		{"ClusterServiceVersion", "4.21", ""},
+		{"ClusterServiceVersion", "4.21.1", ""},
+		{"ClusterServiceVersion", "4.21.0-rc.1+build.2", ""},
+		{"ClusterServiceVersion", "4", rules.RuleInvalidValue},
+		{"ClusterServiceVersion", ">=4.19 <4.21", rules.RuleInvalidValue},
+		{"ClusterServiceVersion", "4.21.0.1", rules.RuleInvalidValue},
+		{"ClusterServiceVersion", "latest", rules.RuleInvalidValue},
+		{"Subscription", "4.21", rules.RuleWrongResourceKind},
+	} {
+		t.Run(tt.kind+"/"+tt.value, func(t *testing.T) {
+			data := []byte(`apiVersion: operators.coreos.com/v1alpha1
+kind: ` + tt.kind + `
+metadata:
+  annotations:
+    olm.maxOpenShiftVersion: "` + tt.value + `"
+`)
+			violations, err := linter.LintData(context.Background(), data, "<test>", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantRule == "" {
+				if len(violations) > 0 {
+					t.Errorf("unexpected violations: %v", violations)
+				}
+			} else if len(violations) != 1 || violations[0].Rule != tt.wantRule {
+				t.Errorf("want %s, got %v", tt.wantRule, violations)
+			}
+		})
+	}
+}
+
 func TestBadSemverRange(t *testing.T) {
 	violations, err := linter.Run(context.Background(), linter.Options{
 		Paths: []string{"../../testdata/invalid/bad_semver_range.yaml"},

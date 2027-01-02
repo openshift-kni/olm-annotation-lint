@@ -19,6 +19,7 @@
 | `operatorframework.io/bundle-unpack-min-retry-interval` | OperatorGroup | duration |
 | `operatorframework.io/priorityclass` | CatalogSource | string |
 | `olm.catalogImageTemplate` | CatalogSource | template |
+| `olm.maxOpenShiftVersion` | ClusterServiceVersion | single version (e.g. `4.21` or `4.21.0`) |
 | `olm.skipRange` | ClusterServiceVersion | semver range |
 | `olm.operatorframework.io/exclude-global-namespace-resolution` | Subscription | string |
 | `operatorframework.io/suggested-namespace` | ClusterServiceVersion | string |

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/mod/semver"
 )
 
 const KindBundleAnnotations = "BundleAnnotations"
@@ -76,6 +78,7 @@ const (
 	FormatSemverRange
 	FormatBundleMediatype
 	FormatCommaSeparated
+	FormatSemver
 )
 
 type AnnotationRule struct {
@@ -123,6 +126,15 @@ var userSettable = []AnnotationRule{
 		UserSettable:  true,
 		Format:        FormatTemplate,
 		Description:   "Template for catalog image with kube version variables",
+	},
+	{
+		Key:           "olm.maxOpenShiftVersion",
+		ResourceKinds: []string{"ClusterServiceVersion"},
+		UserSettable:  true,
+		Format:        FormatSemver,
+		Description:   "Latest OpenShift version supported by this operator",
+		Examples:      []string{"4.21", "4.21.0"},
+		Since:         "unreleased",
 	},
 	{
 		Key:           "olm.skipRange",
@@ -386,6 +398,14 @@ func ValidateTemplate(value string) bool {
 	return depth == 0
 }
 
+// ValidateSemver accepts a single version, including OpenShift's major.minor form.
+func ValidateSemver(value string) bool {
+	if !strings.HasPrefix(value, "v") {
+		value = "v" + value
+	}
+	return strings.Contains(value, ".") && semver.IsValid(value)
+}
+
 func ValidateSemverRange(value string) bool {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -447,6 +467,8 @@ func formatName(f ValueFormat) string {
 		return "JSON"
 	case FormatTemplate:
 		return "template"
+	case FormatSemver:
+		return "semver"
 	case FormatSemverRange:
 		return "semver range"
 	case FormatBundleMediatype:
